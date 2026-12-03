@@ -21,7 +21,13 @@
     "deploy:pages": "npm run build:pages && gh-pages --nojekyll -d dist-pages -b gh-pages",
     "import:catalogue": "node scripts/import-catalogue.mjs",
     "dev:cms": "node scripts/dev-cms.mjs",
-    "preview:cms": "astro preview --config astro.config.mjs --outDir .local-cms/build-published/site --host 127.0.0.1 --port 4322 --ignore-lock"
+    "preview:cms": "astro preview --config astro.config.mjs --outDir .local-cms/build-published/site --host 127.0.0.1 --port 4322 --ignore-lock",
+    "dev:dynamic": "astro dev --config astro.dynamic.config.mjs --host 127.0.0.1",
+    "build:dynamic": "astro build --config astro.dynamic.config.mjs",
+    "preview:dynamic": "HOST=127.0.0.1 node dist-ssr/server/entry.mjs",
+    "dev:dashboard": "astro dev --config astro.dashboard.config.mjs --host 127.0.0.1 --port 4338 --ignore-lock",
+    "build:dashboard": "astro build --config astro.dashboard.config.mjs",
+    "preview:dashboard": "astro preview --config astro.dashboard.config.mjs --host 127.0.0.1 --port 4338"
   },
   "dependencies": {
     "gh-pages": "^6.3.0",
@@ -35,6 +41,7 @@
     "react-router-dom": "^7.18.4"
   },
   "devDependencies": {
+    "@astrojs/node": "11.1.15",
     "@astrojs/react": "^7.1.9",
     "@eslint/js": "^9.39.1",
     "@types/node": "^24.10.1",

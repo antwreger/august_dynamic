@@ -6,6 +6,7 @@ import useFadeNearHeader from '../../src/hooks/useFadeNearHeader'
 import { scrollToId } from '../../src/hooks/useScrollToMiddle'
 
 const EMPTY_PREFILL = {}
+const bookingEnabled = !import.meta.env.DYNAMIC_EXPERIMENT
 
 function FadeEffects() {
   useFadeOnScroll()
@@ -31,6 +32,7 @@ export default function HomeInteractions({ hours, fadeEffects = true, bookingPre
           afterLayout()
         }
       }
+      if (!bookingEnabled) return
       const trigger = event.target.closest('[data-booking-trigger]')
       if (!trigger) return
       returnFocusRef.current = trigger
@@ -79,7 +81,7 @@ export default function HomeInteractions({ hours, fadeEffects = true, bookingPre
   return <>
     {fadeEffects && <FadeEffects />}
     <MobileNav />
-    <BookingModal open={open} onClose={close} returnFocusRef={returnFocusRef}
-      initialHours={hours} prefill={prefill} previewOnly />
+    {bookingEnabled && <BookingModal open={open} onClose={close} returnFocusRef={returnFocusRef}
+      initialHours={hours} prefill={prefill} previewOnly />}
   </>
 }

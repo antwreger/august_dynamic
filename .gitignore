@@ -34,6 +34,7 @@ yarn.lock
 
 # Isolated Astro and legacy Vite builds
 dist-astro/
+dist-dashboard/
 dist-vite/
 .astro/
 

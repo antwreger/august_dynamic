@@ -3,17 +3,21 @@ import CmsDialog from './CmsDialog'
 import CmsPageHeader from './CmsPageHeader'
 import CmsSaveButton from './CmsSaveButton'
 import React, { useState, useEffect, useId, useRef } from 'react'
+import { cmsObjectSaving } from '../../utils/localCmsData'
 import { loadMenu, saveMenu } from '../../utils/dataProvider'
 import {
   Trash2,
   Edit2,
+  History,
   Plus,
   ArrowUpDown,
   X,
 } from 'lucide-react'
 
-export default function FoodMenuManager({ onSaved, onDeletingChange, onDirtyChange, onSavingChange, pageActions, paused }) {
+export default function FoodMenuManager({ onSaved, onDeletingChange, onDirtyChange, onSavingChange, pageActions, paused, workspace, onObjectHistory }) {
   const revision = useRef(null)
+  const newDishId = useRef(null)
+  const newSectionId = useRef(null)
   const [saveError, setSaveError] = useState('')
   const [removalMessage, setRemovalMessage] = useState('')
   const [sections, setSections] = useState([])
@@ -34,7 +38,7 @@ export default function FoodMenuManager({ onSaved, onDeletingChange, onDirtyChan
   const [newSectionTitle, setNewSectionTitle] = useState('')
   const [savedMessage, setSavedMessage] = useState('')
   const initialItem = useRef(null)
-  const isCms = Boolean(pageActions)
+  const isCms = workspace || Boolean(pageActions)
   const dirtyTitle = editingSectionIndex !== null && editingSectionTitle !== sections[editingSectionIndex]?.title
   const dirtyItem = editingItem !== null && JSON.stringify(editingItem) !== initialItem.current
   useCmsUnsavedChanges(dirtyTitle || dirtyItem || newSectionTitle.trim() !== '', onDirtyChange)
@@ -79,7 +83,7 @@ export default function FoodMenuManager({ onSaved, onDeletingChange, onDirtyChan
     document.getElementById(`${moveControlId}-button-${index}`)?.focus()
   }, [saving, moveFeedback, moveControlId])
 
-  async function saveAndExit(newSections, { removal = '', move, message = '' } = {}) {
+  async function saveAndExit(newSections, { removal = '', move, message = '', change } = {}) {
     if (loadState !== 'ready' || savingRef.current) return false
     savingRef.current = true
     setSaving(true)
@@ -89,11 +93,11 @@ export default function FoodMenuManager({ onSaved, onDeletingChange, onDirtyChan
     if (removal) {
       setRemovalMessage(removal)
       onDeletingChange?.(true)
-      setSections(newSections)
+      if (!cmsObjectSaving) setSections(newSections)
     }
     try {
       setSaveError('')
-      const saved = await saveMenu(newSections, { revision: revision.current })
+      const saved = await saveMenu(newSections, { revision: revision.current, change })
       revision.current = saved.revision
       setSections(saved)
       onSaved?.()
@@ -103,10 +107,11 @@ export default function FoodMenuManager({ onSaved, onDeletingChange, onDirtyChan
       setSavedMessage(message)
       if (move) {
         setMoveOptionsIndex(null)
-        moveFocusIndex.current = move.to
+        const currentIndex = cmsObjectSaving ? saved.findIndex(section => section.id === change.id) : move.to
+        moveFocusIndex.current = currentIndex
         setMoveFeedback({
-          index: move.to,
-          message: `${saved[move.to].title} flyttades till plats ${move.to + 1} av ${saved.length}.`,
+          index: currentIndex,
+          message: `${saved[currentIndex].title} flyttades till plats ${currentIndex + 1} av ${saved.length}.`,
         })
       }
       return true
@@ -133,12 +138,15 @@ export default function FoodMenuManager({ onSaved, onDeletingChange, onDirtyChan
     event.preventDefault()
     if (!newSectionTitle.trim() || !confirmDiscardChanges(dirtyTitle)) return
     const newSec = {
-      id: crypto.randomUUID(),
+      id: newSectionId.current,
       title: newSectionTitle.trim(),
       items: [],
     }
     const updated = [...sections, newSec]
-    const didSave = await saveAndExit(updated, { message: 'Sektionen har lagts till.' })
+    const didSave = await saveAndExit(updated, {
+      message: 'Sektionen har lagts till.',
+      change: { path: '/content/menu/sections', id: newSec.id, item: { title: newSec.title }, revision: null },
+    })
     if (didSave) {
       setNewSectionTitle('')
       setAddingSection(false)
@@ -149,7 +157,11 @@ export default function FoodMenuManager({ onSaved, onDeletingChange, onDirtyChan
     if (savingRef.current || !confirmDiscardChanges(dirtyTitle)) return
     if (!window.confirm(`Vill du ta bort sektionen ”${sections[index].title}” och alla rätter i den?`)) return
     const updated = sections.filter((_, sectionIndex) => sectionIndex !== index)
-    void saveAndExit(updated, { removal: 'Tar bort sektionen…', message: 'Sektionen har tagits bort.' })
+    const { id, revision: sectionRevision, contentsRevision } = sections[index]
+    void saveAndExit(updated, {
+      removal: 'Tar bort sektionen…', message: 'Sektionen har tagits bort.',
+      change: { path: '/content/menu/sections', id, revision: sectionRevision, contentsRevision, remove: true },
+    })
   }
 
   function moveSection(index, direction) {
@@ -158,13 +170,19 @@ export default function FoodMenuManager({ onSaved, onDeletingChange, onDirtyChan
     const updated = [...sections]
     const [section] = updated.splice(index, 1)
     updated.splice(targetIndex, 0, section)
-    void saveAndExit(updated, { move: { from: index, to: targetIndex } })
+    void saveAndExit(updated, {
+      move: { from: index, to: targetIndex },
+      change: { path: '/content/menu/order', id: section.id, direction, revision: revision.current },
+    })
   }
 
   function updateSectionTitle(index, newTitle) {
     const updated = sections.map(section => ({ ...section, items: [...section.items] }))
     updated[index].title = newTitle
-    void saveAndExit(updated, { message: 'Sektionsrubriken har sparats.' })
+    void saveAndExit(updated, {
+      message: 'Sektionsrubriken har sparats.',
+      change: { path: '/content/menu/sections', id: sections[index].id, item: { title: newTitle }, revision: sections[index].revision },
+    })
   }
 
   function startEditSectionTitle(index) {
@@ -191,7 +209,10 @@ export default function FoodMenuManager({ onSaved, onDeletingChange, onDirtyChan
     if (!window.confirm(`Vill du ta bort ”${item.name}”?`)) return
     const updated = sections.map(section => ({ ...section, items: [...section.items] }))
     updated[sectionIndex].items.splice(itemIndex, 1)
-    void saveAndExit(updated, { removal: 'Tar bort rätten…', message: 'Rätten har tagits bort.' })
+    void saveAndExit(updated, {
+      removal: 'Tar bort rätten…', message: 'Rätten har tagits bort.',
+      change: { path: '/content/menu/dishes', id: item.id, revision: item.revision, remove: true },
+    })
   }
 
   function openEditItem(event, sectionIndex, itemIndex, item = null) {
@@ -200,6 +221,7 @@ export default function FoodMenuManager({ onSaved, onDeletingChange, onDirtyChan
     setEditingSectionIndex(null)
     setEditingSectionTitle('')
     const isNew = item === null
+    newDishId.current = isNew ? crypto.randomUUID() : null
     const initialData = item || {
       name: '',
       price: '',
@@ -232,7 +254,7 @@ export default function FoodMenuManager({ onSaved, onDeletingChange, onDirtyChan
       .filter(Boolean)
 
     const newItem = {
-      id: editingItem.id || crypto.randomUUID(),
+      id: editingItem.id || newDishId.current,
       name: editingItem.name,
       price: editingItem.price,
       ingredients: editingItem.ingredients,
@@ -245,7 +267,14 @@ export default function FoodMenuManager({ onSaved, onDeletingChange, onDirtyChan
       updated[secIdx].items[editingItem.itemIndex] = newItem
     }
 
-    void saveAndExit(updated, { message: 'Rätten har sparats.' })
+    void saveAndExit(updated, {
+      message: 'Rätten har sparats.',
+      change: {
+        path: '/content/menu/dishes', id: newItem.id,
+        item: { ...newItem, sectionId: sections[secIdx].id },
+        revision: editingItem.isNew ? null : editingItem.revision,
+      },
+    })
   }
 
   if (loadState !== 'ready') return (
@@ -259,7 +288,11 @@ export default function FoodMenuManager({ onSaved, onDeletingChange, onDirtyChan
     <fieldset disabled={saving} className="admin-content-area max-width-container menu-editor">
       <CmsPageHeader title="Matmeny" context={pageActions} actions={
         <button type="button" className="btn-secondary cms-list-add" ref={sectionTrigger}
-          disabled={editingSectionIndex !== null} onClick={() => { setSaveError(''); setAddingSection(true) }}>
+          disabled={editingSectionIndex !== null} onClick={() => {
+            newSectionId.current = crypto.randomUUID()
+            setSaveError('')
+            setAddingSection(true)
+          }}>
           <Plus size={16} aria-hidden="true" /> Lägg till sektion
         </button>
       } />
@@ -324,6 +357,11 @@ export default function FoodMenuManager({ onSaved, onDeletingChange, onDirtyChan
                 >
                   <Edit2 size={16} aria-hidden="true" />
                 </button>
+                {onObjectHistory && <button type="button" aria-label={`Historik för sektion ${section.title}`}
+                  onClick={event => onObjectHistory(section, 'sections', event.currentTarget)}
+                  className="btn-icon" title="Historik">
+                  <History size={16} aria-hidden="true" />
+                </button>}
                 <button aria-label={`Ta bort sektion: ${section.title}`}
                   onClick={() => deleteSection(secIdx)}
                   className="btn-icon text-alert"
@@ -392,6 +430,11 @@ export default function FoodMenuManager({ onSaved, onDeletingChange, onDirtyChan
                     >
                       <Edit2 size={16} aria-hidden="true" /> <span>Redigera</span>
                     </button>
+                    {onObjectHistory && <button type="button" aria-label={`Historik för rätt ${item.name}`}
+                      onClick={event => onObjectHistory(item, 'dishes', event.currentTarget)}
+                      className="btn-icon" title="Historik">
+                      <History size={16} aria-hidden="true" />
+                    </button>}
                     <button aria-label={`Ta bort rätt ${item.name}`}
                       onClick={() => deleteItem(secIdx, itemIdx)}
                       className="btn-icon text-alert"

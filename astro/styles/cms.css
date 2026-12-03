@@ -230,8 +230,7 @@
   box-shadow: none;
 }
 .cms-admin .btn-primary:disabled { background: var(--cms-hover); border-color: var(--cms-line); color: var(--cms-muted); opacity: 1; }
-.cms-admin :is(button, a, input, select, textarea, [tabindex]):focus-visible,
-.cms-admin .cms-image-select:has(input:focus-visible) {
+.cms-admin :is(button, a, [tabindex]):focus-visible {
   outline: 2px solid var(--cms-focus);
   outline-offset: 3px;
 }
@@ -253,7 +252,6 @@
   font: 0.9375rem / 1.5 var(--font-ui);
   box-shadow: none;
 }
-.cms-admin :is(.form-control, .section-title-input-editing):focus { border-color: var(--cms-focus); background: var(--cms-field); box-shadow: none; }
 .cms-admin :is(.form-control, .search-input-field)::placeholder { color: var(--cms-muted); opacity: 1; }
 .cms-admin .form-control:user-invalid { border-color: var(--cms-danger); }
 .cms-admin .form-control:disabled { opacity: 0.65; }
@@ -309,7 +307,7 @@
 .cms-admin .cms-image-field { display: flex; flex-wrap: wrap; align-items: center; gap: var(--cms-s3); padding: var(--cms-s3); border: 1px solid var(--cms-line); border-radius: var(--cms-radius); }
 .cms-admin .cms-image-thumb { width: 64px; height: 48px; object-fit: cover; border-radius: 4px; }
 .cms-admin .cms-image-actions { display: flex; flex: 1; flex-wrap: wrap; gap: var(--cms-s2); align-items: center; min-width: 0; }
-.cms-admin .cms-image-select { position: relative; width: auto; margin: 0; cursor: pointer; }
+.cms-admin .cms-image-select { position: relative; width: auto; margin: 0; cursor: pointer; border-color: var(--cms-field-line); }
 .cms-admin .cms-image-select input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: inherit; }
 .cms-admin .cms-image-actions p { flex-basis: 100%; }
 
@@ -351,9 +349,8 @@
 }
 .cms-admin .quill-editor-custom :is(.ql-editor, .ql-container) { min-height: 175px; }
 .cms-admin .quill-editor-custom .ql-editor { padding: var(--cms-s4); color: var(--cms-text); font-size: 0.9375rem; line-height: 1.55; }
-.cms-admin .quill-editor-custom:focus-within .ql-container { border-color: var(--cms-focus); }
-.cms-admin .quill-wrapper .ql-editor[aria-invalid="true"] { box-shadow: inset 0 0 0 1px var(--cms-danger); }
-.cms-admin .ql-snow .ql-tooltip input[type="text"] { max-width: 100%; }
+.cms-admin .quill-wrapper .ql-editor[aria-invalid="true"]:not(:focus) { box-shadow: inset 0 0 0 1px var(--cms-danger); }
+.cms-admin .ql-snow .ql-tooltip input[type="text"] { max-width: 100%; border: 1px solid var(--cms-field-line); }
 .cms-admin .ql-snow .ql-tooltip { white-space: normal; z-index: 4; }
 
 .cms-admin .manager-grid.list-view .manager-card { padding: var(--cms-s3) var(--cms-s4); }
@@ -504,7 +501,25 @@
 .cms-admin .cms-list-search > svg { flex: none; }
 .cms-admin .cms-list-search .search-input-field { width: 100%; }
 .cms-admin .cms-list-search > button { flex: none; min-height: 40px; margin-inline-end: calc(-1 * var(--cms-s2)); }
-.cms-admin :is(.cms-list-search, .search-bar-row):has(> .search-input-field:focus) { border-color: var(--cms-accent); }
+.cms-admin :is(.form-control, .section-title-input-editing, .ql-tooltip input[type="text"]):focus,
+.cms-admin :is(.cms-list-search, .search-bar-row):has(> .search-input-field:focus),
+.cms-admin .cms-image-select:focus-within,
+.cms-admin .quill-editor-custom:has(.ql-editor:focus) :is(.ql-toolbar, .ql-container) {
+  border-color: var(--cms-accent);
+  outline: none;
+  box-shadow: none;
+}
+.cms-admin .quill-editor-custom:has(.ql-editor:focus) .ql-toolbar {
+  border-bottom-color: var(--cms-field-line);
+}
+.cms-admin :is(.ql-editor, .cms-image-select input):focus {
+  outline: none;
+  box-shadow: none;
+}
+.cms-admin input[type="checkbox"]:focus {
+  outline: 1px solid var(--cms-accent);
+  outline-offset: -1px;
+}
 @media (forced-colors: active) {
   .cms-admin .cms-bottle-categories .btn-secondary[aria-pressed="true"] {
     forced-color-adjust: none;
@@ -513,7 +528,11 @@
     color: HighlightText;
     outline-color: Highlight;
   }
-  .cms-admin :is(.cms-list-search, .search-bar-row):has(> .search-input-field:focus) {
+  .cms-admin :is(.form-control, .section-title-input-editing, .ql-tooltip input[type="text"]):focus,
+  .cms-admin :is(.cms-list-search, .search-bar-row):has(> .search-input-field:focus),
+  .cms-admin .cms-image-select:focus-within,
+  .cms-admin input[type="checkbox"]:focus,
+  .cms-admin .quill-editor-custom:has(.ql-editor:focus) {
     outline: 1px solid Highlight;
     outline-offset: -1px;
   }
@@ -691,6 +710,19 @@
 @media (min-width: 901px) {
   .cms-admin .cms-nav-toggle { display: none; }
   .cms-admin .cms-list-search { max-inline-size: 32rem; }
+  .cms-admin[data-object-saving] .nav-item[aria-current="page"] {
+    background: var(--cms-accent);
+    color: var(--cms-accent-ink);
+    box-shadow: none;
+  }
+}
+@media (min-width: 901px) and (forced-colors: active) {
+  .cms-admin[data-object-saving] .nav-item[aria-current="page"] {
+    forced-color-adjust: none;
+    background: Highlight;
+    color: HighlightText;
+    outline-color: Highlight;
+  }
 }
 @media (max-width: 900px) {
   .cms-admin { --cms-control-height: 44px; }

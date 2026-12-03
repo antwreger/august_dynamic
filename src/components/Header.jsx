@@ -3,7 +3,7 @@ import Logo from './Logo.jsx'
 import MobileNav from './MobileNav'
 import { useBooking } from '../context/BookingContext'
 
-function HeaderContent({ LinkComponent: Link, currentPath, currentHash = '' }) {
+function HeaderContent({ LinkComponent: Link, currentPath, currentHash = '', bookingEnabled = true }) {
   const { openModal } = useBooking() || {}
   const section = currentPath.startsWith('/news/') ? '/aktuellt'
     : currentPath.startsWith('/tasting/') ? '/dryckesprovningar'
@@ -31,11 +31,11 @@ function HeaderContent({ LinkComponent: Link, currentPath, currentHash = '' }) {
           <li>
             <Link to="/dryckesprovningar" aria-current={current('/dryckesprovningar')}>Provningar</Link>
           </li>
-          <li>
+          {bookingEnabled && <li>
             <button className="nav-link-btn" data-booking-trigger onClick={(event) => openModal?.({}, event.currentTarget)}>
               Boka
             </button>
-          </li>
+          </li>}
           <li>
             <Link to="/aktuellt" aria-current={current('/aktuellt')}>Aktuellt</Link>
           </li>
@@ -93,6 +93,6 @@ function RoutedHeader() {
   return <HeaderContent LinkComponent={RouterLink} currentPath={pathname} currentHash={hash} />
 }
 
-export default function Header({ LinkComponent, currentPath = '/' }) {
-  return LinkComponent ? <HeaderContent LinkComponent={LinkComponent} currentPath={currentPath} /> : <RoutedHeader />
+export default function Header({ LinkComponent, currentPath = '/', bookingEnabled = true }) {
+  return LinkComponent ? <HeaderContent LinkComponent={LinkComponent} currentPath={currentPath} bookingEnabled={bookingEnabled} /> : <RoutedHeader />
 }

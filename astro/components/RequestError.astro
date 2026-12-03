@@ -1,0 +1,31 @@
+---
+import PublicLayout from '../layouts/PublicLayout.astro'
+import { StaticHeader } from './StaticHome'
+import HomeInteractions from '../islands/HomeInteractions'
+
+const { status = 404, hours } = Astro.props
+const unavailable = status === 503
+const title = unavailable ? 'Sidan är tillfälligt otillgänglig' : 'Sidan hittades inte'
+const description = unavailable
+  ? 'Innehållet kunde inte hämtas. Försök igen om en stund.'
+  : 'Adressen finns inte, eller så har sidan flyttats.'
+---
+<PublicLayout {title} description={unavailable ? description : "Fel 404 på August Bistro. Gå tillbaka till startsidan eller se vår meny i Kungälv."} canonicalPath={unavailable ? Astro.url.pathname : '/404'}>
+  <div class="app-root">
+    <StaticHeader currentPath={Astro.url.pathname} />
+    <main class="error-page" aria-labelledby="error-title">
+      <div class="error-page__content">
+        <p class="error-page__status">{status}</p>
+        <h1 id="error-title">{title}</h1>
+        <p class="error-page__text">{description}</p>
+        <div class="error-page__actions">
+          <a href="/" class="btn">Till startsidan</a>
+          {unavailable
+            ? <a href={Astro.url.pathname} class="btn">Försök igen</a>
+            : <a href="/meny#dynamic-menu" class="btn">Meny</a>}
+        </div>
+      </div>
+    </main>
+  </div>
+  <HomeInteractions {hours} fadeEffects={false} client:load />
+</PublicLayout>

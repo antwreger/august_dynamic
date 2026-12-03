@@ -1,10 +1,10 @@
 import { validatePublicNews } from './publicNews.js'
 import { normalizeRichTextHtml } from './sanitizeHtml.js'
 
-export function validatePublicTastings(snapshot) {
+export function validatePublicTastings(snapshot, options) {
   if (snapshot?.schemaVersion !== 1 || !Array.isArray(snapshot.items)) throw new Error('Ogiltig lokal provningsfil.')
   // Reuse public ID, image, rich-text and field-whitelist validation.
-  const common = validatePublicNews({ ...snapshot, items: snapshot.items.map(item => ({ ...item, content: normalizeRichTextHtml(item?.details) })) })
+  const common = validatePublicNews({ ...snapshot, items: snapshot.items.map(item => ({ ...item, content: normalizeRichTextHtml(item?.details) })) }, options)
   return common.map(({ content, ...item }, index) => {
     const source = snapshot.items[index]
     const date = new Date(item.date + 'T00:00:00Z')

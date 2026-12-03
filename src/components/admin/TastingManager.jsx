@@ -18,6 +18,7 @@ import {
   TEMP_DB_THUMBNAIL_IMAGE_OPTIONS,
   optimizeImageSource,
 } from '../../utils/imageProcessing'
+import { cmsObjectSaving } from '../../utils/localCmsData'
 import { sanitizeRichTextHtml } from '../../utils/sanitizeHtml'
 import { Plus, Trash2, Upload } from 'lucide-react'
 
@@ -70,7 +71,7 @@ const TASTING_EDITOR_FORMATS = [
   'link',
 ]
 
-export default function TastingManager({ onSaved, onDeletingChange, onDirtyChange, onSavingChange, pageActions }) {
+export default function TastingManager({ onSaved, onDeletingChange, onDirtyChange, onSavingChange, pageActions, onObjectHistory }) {
   const revision = useRef(null), pending = useRef(false), newItemId = useRef(null)
   const [removing, setRemoving] = useState(false)
   const [saving, setSaving] = useState(false), [saveError, setSaveError] = useState('')
@@ -120,9 +121,9 @@ export default function TastingManager({ onSaved, onDeletingChange, onDirtyChang
     }
   }, [])
 
-  const handleSave = async (newData) => {
+  const handleSave = async (newData, change) => {
     try {
-      const savedItems = await saveTastings(newData, { revision: revision.current })
+      const savedItems = await saveTastings(newData, { revision: revision.current, change: { path: '/content/tastings', ...change } })
       revision.current = savedItems.revision; setItems(savedItems); onSaved?.()
       return true
     } catch (err) {
@@ -140,10 +141,10 @@ export default function TastingManager({ onSaved, onDeletingChange, onDirtyChang
     setRemoving(true)
     onDeletingChange?.(true)
     const updated = items.filter(tasting => tasting.id !== item.id)
-    setItems(updated)
+    if (!cmsObjectSaving) setItems(updated)
     setStatus('')
     try {
-      if (!(await handleSave(updated))) {
+      if (!(await handleSave(updated, { id: item.id, revision: item.revision, remove: true }))) {
         setItems(items)
       } else setStatus('Provningen har tagits bort.')
     } finally {
@@ -222,14 +223,15 @@ export default function TastingManager({ onSaved, onDeletingChange, onDirtyChang
 
     if (hasEditingId) {
       const didSave = await handleSave(
-        items.map((i) => (i.id === editingId ? newItem : i))
+        items.map((i) => (i.id === editingId ? newItem : i)),
+        { id: newItem.id, item: newItem, revision: formData.revision },
       )
       if (didSave) {
         setEditingId(null)
         setStatus('Provningen sparades.')
       }
     } else {
-      const didSave = await handleSave([newItem, ...items])
+      const didSave = await handleSave([newItem, ...items], { id: newItem.id, item: newItem, revision: null })
       if (didSave) {
         setAdding(false)
         setStatus('Provningen sparades.')
@@ -476,7 +478,7 @@ export default function TastingManager({ onSaved, onDeletingChange, onDirtyChang
         source: item, key: item.id ?? index, title: item.title, date: item.date, excerpt: item.excerpt,
         meta: [item.time, `${item.price} kr`, `${item.spots} platser`].filter(Boolean).join(' · '),
       }))} emptyLabel="Inga provningar ännu." disabled={saving || uploading}
-        onEdit={openEdit} onPreview={(item, trigger) => { openerId.current = trigger; setPreviewItem(item) }}
+        onEdit={openEdit} onHistory={onObjectHistory} onPreview={(item, trigger) => { openerId.current = trigger; setPreviewItem(item) }}
         onDelete={handleDelete} />
     </>}
   </section>

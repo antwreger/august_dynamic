@@ -1,4 +1,6 @@
 ---
+import { editorialPage, isExperiment, readPageContent, setUnavailable } from '../../experiment/publicContent.mjs'
+import RequestError from '../../components/RequestError.astro'
 import PublicLayout from '../../layouts/PublicLayout.astro'
 import { StaticHeader } from '../../components/StaticHome'
 import NewsListing, { NEWS_PER_PAGE, tastingPageHref } from '../../../src/components/NewsListing'
@@ -15,17 +17,28 @@ export function getStaticPaths() {
     params: { page: index === 0 ? undefined : `sida/${index + 1}` }, props: { currentPage: index + 1, items },
   }))
 }
-const { items, currentPage } = Astro.props
+const [hours, result] = await Promise.all([
+  readPageContent('hours', home.hours),
+  readPageContent('tastings', Astro.props.items),
+])
+const unavailable = result.status === 'unavailable'
+const items = result.data || []
+const currentPage = isExperiment ? editorialPage(Astro.params.page, items.length, NEWS_PER_PAGE) : Astro.props.currentPage
+const missing = !unavailable && !currentPage
+if (unavailable) setUnavailable(Astro.response)
+if (missing) Astro.response.status = 404
 ---
-<PublicLayout
+{missing ? <RequestError hours={hours.data} /> : <PublicLayout
   title={`Whiskeyprovning nära göteborg${currentPage > 1 ? ` – sida ${currentPage}` : ''}`}
-  description="Boka whiskey- och romprovningar hos August Bistro. Utforska ett stort utbud av whisky och rom i en personlig bistromiljö nära Göteborg."
-  canonicalPath={tastingPageHref(currentPage)}
+  description={isExperiment ? "Se whiskey- och romprovningar hos August Bistro i en personlig bistromiljö nära Göteborg." : "Boka whiskey- och romprovningar hos August Bistro. Utforska ett stort utbud av whisky och rom i en personlig bistromiljö nära Göteborg."}
+  canonicalPath={tastingPageHref(currentPage || 1)}
 >
   <div class="app-root">
     <StaticHeader currentPath={Astro.url.pathname} />
-    <main><NewsListing news={items} {currentPage} kind="tastings" /></main>
-    <Footer hours={home.hours} liveHours={false} contact={contact} />
+    <main>
+      <NewsListing news={items} currentPage={currentPage || 1} kind="tastings" bookingEnabled={!isExperiment} stale={result.status === 'stale'} loadError={unavailable} retryHref={Astro.url.pathname} />
+    </main>
+    <Footer hours={hours.data || {}} liveHours={false} contact={contact} contactLinks={!isExperiment} hoursStatus={hours.status} />
   </div>
-  <HomeInteractions hours={home.hours} client:load />
-</PublicLayout>
+  <HomeInteractions hours={hours.data} client:load />
+</PublicLayout>}

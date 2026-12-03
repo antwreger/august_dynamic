@@ -1,4 +1,6 @@
 ---
+import { editorialPage, isExperiment, readPageContent, setUnavailable } from '../../experiment/publicContent.mjs'
+import RequestError from '../../components/RequestError.astro'
 import PublicLayout from '../../layouts/PublicLayout.astro'
 import { StaticHeader } from '../../components/StaticHome'
 import NewsListing, { NEWS_PER_PAGE, newsPageHref } from '../../../src/components/NewsListing'
@@ -15,17 +17,28 @@ export function getStaticPaths() {
     params: { page: index === 0 ? undefined : `sida/${index + 1}` }, props: { currentPage: index + 1, news },
   }))
 }
-const { news, currentPage } = Astro.props
+const [hours, result] = await Promise.all([
+  readPageContent('hours', home.hours),
+  readPageContent('news', Astro.props.news),
+])
+const unavailable = result.status === 'unavailable'
+const news = result.data || []
+const currentPage = isExperiment ? editorialPage(Astro.params.page, news.length, NEWS_PER_PAGE) : Astro.props.currentPage
+const missing = !unavailable && !currentPage
+if (unavailable) setUnavailable(Astro.response)
+if (missing) Astro.response.status = 404
 ---
-<PublicLayout
+{missing ? <RequestError hours={hours.data} /> : <PublicLayout
   title={`Aktuellt & Nyheter hos August Bistro${currentPage > 1 ? ` – sida ${currentPage}` : ''}`}
   description="Senaste nyheterna från August Bistro – dryckesprovningar, nya flaskor och evenemang för whisky- och dryckesintresserade i Göteborgsområdet."
-  canonicalPath={newsPageHref(currentPage)}
+  canonicalPath={newsPageHref(currentPage || 1)}
 >
   <StaticHeader currentPath={Astro.url.pathname} />
   <div class="app-root">
-    <main><NewsListing {news} {currentPage} /></main>
-    <Footer hours={home.hours} liveHours={false} contact={contact} />
+    <main>
+      <NewsListing {news} currentPage={currentPage || 1} bookingEnabled={!isExperiment} stale={result.status === 'stale'} loadError={unavailable} retryHref={Astro.url.pathname} />
+    </main>
+    <Footer hours={hours.data || {}} liveHours={false} contact={contact} contactLinks={!isExperiment} hoursStatus={hours.status} />
   </div>
-  <HomeInteractions hours={home.hours} client:load />
-</PublicLayout>
+  <HomeInteractions hours={hours.data} client:load />
+</PublicLayout>}

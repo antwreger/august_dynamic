@@ -1,4 +1,5 @@
 ---
+import { isExperiment, readPageContent, setUnavailable } from '../experiment/publicContent.mjs'
 import PublicLayout from '../layouts/PublicLayout.astro'
 import { StaticHeader } from '../components/StaticHome'
 import MenuView from '../../src/components/MenuView'
@@ -7,14 +8,12 @@ import HomeInteractions from '../islands/HomeInteractions'
 import { home, contact } from '../data/siteContent.mjs'
 import { menu } from '../data/siteContent.mjs'
 
-const sections = menu.sections
-if (!Array.isArray(sections) || !sections.every(section =>
-  typeof section.title === 'string' && Array.isArray(section.items) &&
-  section.items.every(item => typeof item.name === 'string' &&
-    typeof item.price === 'string' &&
-    (item.ingredients == null || typeof item.ingredients === 'string') &&
-    (item.addons == null || (Array.isArray(item.addons) && item.addons.every(addon => typeof addon === 'string'))))
-)) throw new Error('Den lokala matmenyn innehåller ogiltiga uppgifter.')
+const [hours, result] = await Promise.all([
+  readPageContent('hours', home.hours),
+  readPageContent('menu', menu.sections),
+])
+const unavailable = result.status === 'unavailable'
+if (unavailable) setUnavailable(Astro.response)
 ---
 <PublicLayout
   title="Meny – Personlig bistro nära Göteborg"
@@ -22,7 +21,9 @@ if (!Array.isArray(sections) || !sections.every(section =>
   canonicalPath="/meny"
 >
   <StaticHeader currentPath={Astro.url.pathname} />
-  <main><MenuView {sections} /></main>
-  <Footer hours={home.hours} liveHours={false} contact={contact} />
-  <HomeInteractions hours={home.hours} fadeEffects={false} client:load />
+  <main>
+    <MenuView sections={result.data || []} bookingEnabled={!isExperiment} stale={result.status === 'stale'} loadError={unavailable} retryHref={Astro.url.pathname} />
+  </main>
+  <Footer hours={hours.data || {}} liveHours={false} contact={contact} contactLinks={!isExperiment} hoursStatus={hours.status} />
+  <HomeInteractions hours={hours.data} fadeEffects={false} client:load />
 </PublicLayout>

@@ -9,7 +9,7 @@ function CatalogueCard(props) {
   return <DrinkCard {...props} nativeDisclosure />
 }
 
-export default function Catalogue({ data }) {
+export default function Catalogue({ data, loadError, retryHref, stale }) {
   // The server and first client render both show the full catalogue.
   const [query, setQuery] = useState('')
   useEffect(() => {
@@ -26,6 +26,6 @@ export default function Catalogue({ data }) {
     window.history.replaceState(window.history.state, '', url)
     setQuery(next.toString())
   }, [])
-  return <CatalogueView data={data} searchParams={new URLSearchParams(query)}
+  return <CatalogueView data={data} loadError={loadError} retryHref={retryHref} stale={stale} bookingEnabled={!import.meta.env.DYNAMIC_EXPERIMENT} searchParams={new URLSearchParams(query)}
     setSearchParams={setSearchParams} LinkComponent={CatalogueLink} CardComponent={CatalogueCard} />
 }

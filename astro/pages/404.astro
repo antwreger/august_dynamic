@@ -1,20 +1,5 @@
 ---
-import PublicLayout from '../layouts/PublicLayout.astro'
-import { StaticHeader } from '../components/StaticHome'
-import HomeInteractions from '../islands/HomeInteractions'
-import { home, contact } from '../data/siteContent.mjs'
+import RequestError from '../components/RequestError.astro'
+import { home } from '../data/siteContent.mjs'
 ---
-<PublicLayout title="Sidan hittades inte" description="Fel 404 på August Bistro. Gå tillbaka till startsidan eller se vår meny i Kungälv." canonicalPath="/404">
-  <div class="app-root">
-    <StaticHeader currentPath={Astro.url.pathname} />
-    <main class="error-page" aria-labelledby="error-title">
-      <div class="error-page__content">
-        <p class="error-page__status">404</p>
-        <h1 id="error-title">Sidan hittades inte</h1>
-        <p class="error-page__text">Adressen finns inte, eller så har sidan flyttats.</p>
-        <div class="error-page__actions"><a href="/" class="btn">Till startsidan</a><a href="/meny#dynamic-menu" class="btn">Meny</a></div>
-      </div>
-    </main>
-  </div>
-  <HomeInteractions hours={home.hours} fadeEffects={false} client:load />
-</PublicLayout>
+<RequestError hours={home.hours} />

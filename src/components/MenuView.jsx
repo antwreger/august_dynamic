@@ -3,7 +3,7 @@ import tableImage from '../images/table.webp'
 import './menu.css'
 
 // Shared presentation: Vite supplies live state, Astro supplies build-time data.
-export default function MenuView({ sections, loadError = false, isMenuLoaded = true, onBook }) {
+export default function MenuView({ sections, loadError = false, isMenuLoaded = true, onBook, bookingEnabled = true, retryHref, stale = false }) {
   return (
     <section className="menu-section fade-near-header-text" id="meny">
       <div className="image-overlay">
@@ -17,7 +17,8 @@ export default function MenuView({ sections, loadError = false, isMenuLoaded = t
       <div className="menu-content">
         <h1 id="menu-title">Meny</h1>
         <div id="dynamic-menu">
-          {loadError && <LoadError message="Kunde inte ladda matmenyn." />}
+          {stale && <LoadError stale />}
+          {loadError && <LoadError message="Kunde inte ladda matmenyn." retryHref={retryHref} />}
           {isMenuLoaded && !loadError && sections.length === 0 && (
             <p className="menu-empty">
               Menyn kan inte visas just nu. Kontakta oss gärna för dagens
@@ -55,9 +56,9 @@ export default function MenuView({ sections, loadError = false, isMenuLoaded = t
             ))}
         </div>
 
-        <button data-booking-trigger onClick={onBook} className="btn CTA_btn">
+        {bookingEnabled && <button data-booking-trigger onClick={onBook} className="btn CTA_btn">
           Boka bord
-        </button>
+        </button>}
       </div>
     </section>
   )

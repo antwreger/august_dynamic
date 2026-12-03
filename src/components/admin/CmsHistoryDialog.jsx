@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import cmsHistoryChanges from '../../utils/cmsHistoryChanges'
-import { localCmsRequest } from '../../utils/localCmsData'
+import { cmsObjectSaving, localCmsRequest } from '../../utils/localCmsData'
 import CmsDialog from './CmsDialog'
 
 const historyDate = new Intl.DateTimeFormat('sv-SE', {
@@ -31,8 +31,8 @@ export default function CmsHistoryDialog({ history, opener, busy, paused, onClos
   const [retry, setRetry] = useState(0)
   const detailTitle = useRef(null)
   const comparisonTrigger = useRef(null)
-  const path = history.document ? `/content/${history.document}` : `/items/${history.item.id}`
-  const type = history.document || 'bottles'
+  const path = history.path || `/content/${history.document}`
+  const type = history.objectType || history.document
 
   useEffect(() => {
     if (!selected) {
@@ -49,11 +49,11 @@ export default function CmsHistoryDialog({ history, opener, busy, paused, onClos
       .then(result => {
         if (!active) return
         if (!result.value || !result.current || !result.revision) throw new Error('Jämförelsen kunde inte hämtas.')
-        setComparison({ revision: result.revision, changes: cmsHistoryChanges(type, result.current, result.value) })
+        setComparison({ revision: result.revision, changes: cmsHistoryChanges(type, result.current, result.value, Boolean(history.objectType)) })
       })
       .catch(error => { if (active) setError(error.message) })
     return () => { active = false }
-  }, [path, retry, selected, type])
+  }, [path, retry, selected, type, history.objectType])
 
   function compare(entry, event) {
     comparisonTrigger.current = event.currentTarget
@@ -87,7 +87,7 @@ export default function CmsHistoryDialog({ history, opener, busy, paused, onClos
       {selected && <section>
         <button type="button" className="cms-back-button" disabled={busy} onClick={() => setSelected(null)}>Tillbaka till historiken</button>
         <h3 tabIndex={-1} ref={detailTitle}>Ändringar vid återställning</h3>
-        <p>{history.document && 'Återställningen gäller hela innehållet i den här vyn. '}Ändringarna sparas direkt och publiceras separat.</p>
+        <p>{history.document && 'Återställningen gäller hela innehållet i den här vyn. '}{cmsObjectSaving ? 'Den valda versionen sparas direkt för det här objektet.' : 'Ändringarna sparas direkt och publiceras separat.'}</p>
         {comparison ? (comparison.changes.length
           ? <HistoryChanges changes={comparison.changes} />
           : <p>Versionen har samma innehåll som den aktuella.</p>)

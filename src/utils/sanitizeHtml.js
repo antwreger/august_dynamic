@@ -49,7 +49,7 @@ function escapeHtml(value) {
     .replace(/'/g, '&#39;')
 }
 
-export function sanitizeRichTextHtml(html, { imageAlt } = {}) {
+export function sanitizeRichTextHtml(html, { imageAlt, allowLinks = true, normalizeImage } = {}) {
   if (typeof html !== 'string' || !html.trim()) {
     return ''
   }
@@ -63,8 +63,19 @@ export function sanitizeRichTextHtml(html, { imageAlt } = {}) {
     ALLOWED_URI_REGEXP: RICH_TEXT_URI_PATTERN,
     FORBID_TAGS: ['script', 'style'],
   })
-  if (imageAlt) for (const image of fragment.querySelectorAll('img')) {
-    if (!image.getAttribute('alt')?.trim()) image.setAttribute('alt', imageAlt)
+  if (!allowLinks) {
+    for (const link of fragment.querySelectorAll('a')) link.replaceWith(...link.childNodes)
+  }
+  for (const image of fragment.querySelectorAll('img')) {
+    if (normalizeImage) {
+      const source = normalizeImage(image.getAttribute('src'))
+      if (!source) {
+        image.replaceWith(image.getAttribute('alt') || '')
+        continue
+      }
+      image.setAttribute('src', source)
+    }
+    if (imageAlt && !image.getAttribute('alt')?.trim()) image.setAttribute('alt', imageAlt)
   }
   for (const list of [...fragment.querySelectorAll('ol')]) {
     if (!list.querySelector('li[data-list]')) continue

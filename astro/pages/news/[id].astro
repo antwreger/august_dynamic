@@ -1,23 +1,30 @@
 ---
+import { isExperiment, readPageContent, setUnavailable } from '../../experiment/publicContent.mjs'
+import RequestError from '../../components/RequestError.astro'
 import PublicLayout from '../../layouts/PublicLayout.astro'
 import { StaticHeader } from '../../components/StaticHome'
 import NewsArticle from '../../../src/components/NewsArticle'
 import HomeInteractions from '../../islands/HomeInteractions'
 import { news as snapshot } from '../../data/editorialContent.mjs'
-import { home, contact } from '../../data/siteContent.mjs'
+import { home } from '../../data/siteContent.mjs'
 import { validatePublicNews } from '../../../src/utils/publicNews'
 
 export function getStaticPaths() {
   return validatePublicNews(snapshot).map(item => ({ params: { id: item.id }, props: { item } }))
 }
-const { item } = Astro.props
+const result = await readPageContent('news', undefined)
+const unavailable = result.status === 'unavailable'
+const item = isExperiment ? result.data?.find(entry => entry.id === Astro.params.id) : Astro.props.item
+if (unavailable) setUnavailable(Astro.response)
+else if (!item) Astro.response.status = 404
+const hours = isExperiment ? undefined : home.hours
 ---
-<PublicLayout
+{!item ? <RequestError status={unavailable ? 503 : 404} {hours} /> : <PublicLayout
   title={`${item.title} – Aktuellt`}
   description={`Läs mer om ${item.title} hos August Bistro i Kungälv. Senaste nyheterna och whiskyuppdateringarna för Göteborgsområdet.`}
   canonicalPath={`/news/${item.id}`}
 >
   <StaticHeader currentPath={Astro.url.pathname} />
-  <NewsArticle {item} />
-  <HomeInteractions hours={home.hours} fadeEffects={false} client:load />
-</PublicLayout>
+  <NewsArticle {item} bookingEnabled={!isExperiment} stale={result.status === 'stale'} />
+  <HomeInteractions {hours} fadeEffects={false} client:load />
+</PublicLayout>}

@@ -3,7 +3,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { getHours, getPublicHours } from '../utils/dataProvider'
 import './hittaOss.css'
 
-export function HittaOss({ initialHours, liveHours = true, contact = DEFAULT_CONTACT }) {
+export function HittaOss({ initialHours, liveHours = true, contact = DEFAULT_CONTACT, contactLinks = true, hoursStatus }) {
   const [hours, setHours] = useState(() => initialHours || getHours())
 
   useEffect(() => {
@@ -69,13 +69,14 @@ export function HittaOss({ initialHours, liveHours = true, contact = DEFAULT_CON
           <div className="contact">
             <h3>Kontakt</h3>
             <p>
-              Telefon: <a className="contact-link" href={`tel:${contact.telephone}`}>{contact.phoneDisplay}</a>
+              Telefon: {contactLinks ? <a className="contact-link" href={`tel:${contact.telephone}`}>{contact.phoneDisplay}</a> : <span className="contact-link">{contact.phoneDisplay}</span>}
               <br />
-              E-post: <a className="contact-link" href={`mailto:${contact.email}`}>{contact.email}</a>
+              E-post: {contactLinks ? <a className="contact-link" href={`mailto:${contact.email}`}>{contact.email}</a> : <span className="contact-link">{contact.email}</span>}
             </p>
           </div>
           <div className="hours">
             <h3>Öppettider</h3>
+            {hoursStatus === 'stale' && <p>Senast hämtade öppettider visas.</p>}
             {hoursLines.length > 0 ? (
               <p>
                 {primaryLines[0] || ''}
@@ -85,7 +86,7 @@ export function HittaOss({ initialHours, liveHours = true, contact = DEFAULT_CON
                 {primaryLines[2] || ''}
               </p>
             ) : (
-              <p>Kontakta oss för aktuella öppettider.</p>
+              <p>{hoursStatus === 'unavailable' ? 'Öppettiderna är tillfälligt otillgängliga.' : 'Kontakta oss för aktuella öppettider.'}</p>
             )}
             {extraLines.length > 0 && (
               <div className="extra-hours">

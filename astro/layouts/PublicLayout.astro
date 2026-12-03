@@ -1,5 +1,6 @@
 ---
 import '../styles/home.css'
+import { publicMediaRoot } from '../experiment/media.mjs'
 import logo from '../../src/images/logo-vit.png'
 
 interface Props {
@@ -14,13 +15,16 @@ const canonical = new URL(canonicalPath, Astro.site)
 canonical.search = ''
 canonical.hash = ''
 const image = new URL(logo.src, Astro.site).href
+const imagePolicy = import.meta.env.DYNAMIC_EXPERIMENT
+  ? `; img-src 'self' data: ${publicMediaRoot}`
+  : ''
 ---
 <!doctype html>
 <html lang="sv">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content={'width=device-width, initial-scale=1' + (viewportFitCover ? ', viewport-fit=cover' : '')} />
-    <meta http-equiv="Content-Security-Policy" content="connect-src 'self'; form-action 'none'; object-src 'none'; base-uri 'self'" />
+    <meta http-equiv="Content-Security-Policy" content={"connect-src 'self'; form-action 'none'; object-src 'none'; base-uri 'self'" + imagePolicy} />
     <title>{title} | August Bistro</title>
     <meta name="description" content={description} />
     <!-- All proof-of-concept builds are non-indexable, including build/preview. -->

@@ -8,7 +8,7 @@ export const newsPageHref = page => page === 1 ? '/aktuellt' : `/aktuellt/sida/$
 export const tastingPageHref = page => page === 1 ? '/dryckesprovningar' : `/dryckesprovningar/sida/${page}`
 
 // Vite supplies client state; Astro supplies one complete static page at a time.
-export default function NewsListing({ news, currentPage = 1, loadError = false, isLoaded = true, LinkComponent = 'a', onPageChange, kind = 'news' }) {
+export default function NewsListing({ news, currentPage = 1, loadError = false, isLoaded = true, LinkComponent = 'a', onPageChange, kind = 'news', bookingEnabled = true, retryHref, stale = false }) {
   const tastings = kind === 'tastings'
   const pageHref = tastings ? tastingPageHref : newsPageHref
   const totalPages = Math.max(1, Math.ceil(news.length / NEWS_PER_PAGE))
@@ -24,9 +24,10 @@ export default function NewsListing({ news, currentPage = 1, loadError = false, 
       <div className="news-content aktuellt-content">
         <div className="news-text-content">
           <div className="news-header"><h1>{tastings ? 'Kommande dryckesprovningar' : 'Aktuellt hos August Bistro'}</h1></div>
-          <p>{tastings ? 'Våra kommande dryckesprovningar — boka plats och läs mer om varje event.' : 'Detta händer hos oss på August Bistro — provningar, nya flaskor och evenemang.'}</p>
+          <p>{tastings ? (bookingEnabled ? 'Våra kommande dryckesprovningar — boka plats och läs mer om varje event.' : 'Läs mer om våra kommande dryckesprovningar.') : 'Detta händer hos oss på August Bistro — provningar, nya flaskor och evenemang.'}</p>
         </div>
-        {loadError ? <LoadError /> : isLoaded && news.length === 0 ? <div className="news-empty-state" role="status">
+        {stale && <LoadError stale />}
+        {loadError ? <LoadError retryHref={retryHref} /> : isLoaded && news.length === 0 ? <div className="news-empty-state" role="status">
           <h2>{tastings ? 'Inga kommande provningar just nu' : 'Inga aktuella inlägg just nu'}</h2><p>{tastings ? 'Nya provningstillfällen publiceras här.' : 'Nya provningar och nyheter publiceras här.'}</p>
         </div> : <div className="news-grid">
           {news.slice((currentPage - 1) * NEWS_PER_PAGE, currentPage * NEWS_PER_PAGE).map(item => <LinkComponent href={`/${tastings ? 'tasting' : 'news'}/${item.id}`} key={item.id} aria-labelledby={`${kind}-title-${item.id}`}>
@@ -34,7 +35,7 @@ export default function NewsListing({ news, currentPage = 1, loadError = false, 
               <div className="news-meta"><small className="news-date">{item.date}{tastings && item.time ? ` · ${item.time}` : ''}</small></div>
               <h2 className="news-title" id={`${kind}-title-${item.id}`}>{item.title}</h2>
               <p className="news-excerpt">{item.excerpt}</p>
-              <p className="more-info">{tastings ? 'Läs mer' : 'Läs mer och boka här'}</p>
+              <p className="more-info">{tastings || !bookingEnabled ? 'Läs mer' : 'Läs mer och boka här'}</p>
             </div></article>
           </LinkComponent>)}
         </div>}

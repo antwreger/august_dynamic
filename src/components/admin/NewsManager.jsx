@@ -9,6 +9,7 @@ import CmsSaveButton from './CmsSaveButton'
 import LoadError from '../LoadError'
 import React, { useCallback, useEffect, useRef, useState, useMemo } from 'react'
 import 'react-quill-new/dist/quill.snow.css'
+import { cmsObjectSaving } from '../../utils/localCmsData'
 import { loadNews, saveNews, uploadCmsImage } from '../../utils/dataProvider'
 import {
   normalizeEmbeddedImages,
@@ -31,7 +32,7 @@ const toolbarOptions = [
   ['clean'],
 ]
 
-export default function NewsManager({ onSaved, onDeletingChange, onDirtyChange, onSavingChange, pageActions }) {
+export default function NewsManager({ onSaved, onDeletingChange, onDirtyChange, onSavingChange, pageActions, onObjectHistory }) {
   const revision = useRef(null), pending = useRef(false), newItemId = useRef(null)
   const [saving, setSaving] = useState(false), [saveError, setSaveError] = useState('')
   const uploads = useRef(0)
@@ -227,9 +228,12 @@ export default function NewsManager({ onSaved, onDeletingChange, onDirtyChange, 
     setRemoving(true)
     onDeletingChange?.(true)
     const updated = news.filter(article => article.id !== item.id)
-    setNews(updated)
+    if (!cmsObjectSaving) setNews(updated)
     try {
-      const savedNews = await saveNews(updated, { revision: revision.current })
+      const savedNews = await saveNews(updated, {
+        revision: revision.current,
+        change: { path: '/content/news', id: item.id, revision: item.revision, remove: true },
+      })
       revision.current = savedNews.revision; setNews(savedNews); onSaved?.()
       setStatus('Nyheten har tagits bort.')
     } catch (err) {
@@ -266,17 +270,13 @@ export default function NewsManager({ onSaved, onDeletingChange, onDirtyChange, 
         )
       }
 
-      let updatedNews
-      if (hasItemId(nextFormData.id)) {
-        updatedNews = news.map((n) =>
-          n.id === nextFormData.id ? nextFormData : n
-        )
-      } else {
-        const newArticle = { ...nextFormData, id: newItemId.current }
-        updatedNews = [newArticle, ...news]
-      }
-
-      const savedNews = await saveNews(updatedNews, { revision: revision.current })
+      const existing = hasItemId(nextFormData.id)
+      const article = { ...nextFormData, id: existing ? nextFormData.id : newItemId.current }
+      const updatedNews = existing ? news.map(item => item.id === article.id ? article : item) : [article, ...news]
+      const savedNews = await saveNews(updatedNews, {
+        revision: revision.current,
+        change: { path: '/content/news', id: article.id, item: article, revision: existing ? article.revision : null },
+      })
       revision.current = savedNews.revision; setNews(savedNews); onSaved?.()
       setIsEditing(false)
       setStatus('Nyheten sparades.')
@@ -398,7 +398,7 @@ export default function NewsManager({ onSaved, onDeletingChange, onDirtyChange, 
       <CmsEditorialList entries={news.map(item => ({
         source: item, key: item.id, title: item.title, date: item.date, excerpt: item.excerpt,
       }))} emptyLabel="Inga nyheter ännu." disabled={saving || uploading}
-        onEdit={handleEdit} onPreview={(item, trigger) => { openerId.current = trigger; setPreviewItem(item) }}
+        onEdit={handleEdit} onHistory={onObjectHistory} onPreview={(item, trigger) => { openerId.current = trigger; setPreviewItem(item) }}
         onDelete={(_, item) => { setStatus(''); void handleDelete(item) }} />
     </>}
   </section>

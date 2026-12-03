@@ -9,7 +9,7 @@ function StaticLink({ to, children, ...props }) {
 }
 
 export function StaticHeader({ currentPath }) {
-  return <Header LinkComponent={StaticLink} currentPath={currentPath} />
+  return <Header LinkComponent={StaticLink} currentPath={currentPath} bookingEnabled={!import.meta.env.DYNAMIC_EXPERIMENT} />
 }
 
 export function StaticHero({ children }) {

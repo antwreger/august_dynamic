@@ -1,3 +1,5 @@
+import { groupBottles } from './bottleData.js'
+
 // Public export only. Never copy inventory, admin revisions or tenant credentials.
 const metadataKeys = ['namn', 'alder', 'ålder', 'procent', 'fat', 'rokighet', 'rökighet', 'destilleri', 'serie', 'flaska', 'region', 'land', 'stil', 'importor', 'importör', 'buteljerad', 'buteljerare', 'fritext', 'pris']
 const itemKeys = ['id', 'category_id', 'category', 'category_slug', 'category_sort_order', 'name', 'description', 'price_text', 'sort_order']
@@ -40,4 +42,13 @@ export function validatePublicCatalogue(snapshot, options) {
   if (JSON.stringify(clean.items) !== JSON.stringify(snapshot.items)) throw new Error('Snapshot contains non-public fields or invalid catalogue data.')
   if (clean.counts.whiskey !== snapshot.counts?.whiskey || clean.counts.rums !== snapshot.counts?.rums) throw new Error('Snapshot counts do not match its bottles.')
   return snapshot.items
+}
+
+export function groupPublicBottles(rows) {
+  const data = groupBottles(rows)
+  for (const bottle of [...data.whiskey, ...data.rums]) {
+    delete bottle.lagerantal
+    delete bottle.revision
+  }
+  return data
 }

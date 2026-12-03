@@ -66,10 +66,10 @@ function collectionChanges(type, current, version) {
   })
 }
 
-export default function cmsHistoryChanges(type, current, version) {
+export default function cmsHistoryChanges(type, current, version, single = false) {
   let groups
-  if (type === 'menu') groups = collectionChanges(type, current.sections, version.sections)
-  else if (type === 'news' || type === 'tastings') groups = collectionChanges(type, current.items, version.items)
+  if (!single && type === 'menu') groups = collectionChanges(type, current.sections, version.sections)
+  else if (!single && (type === 'news' || type === 'tastings')) groups = collectionChanges(type, current.items, version.items)
   else {
     const bottle = row => ({ ...apiItemToBottleUi(row), category: row.category, description: row.description })
     const rows = type === 'bottles' ? changes(type, bottle(current), bottle(version)) : changes(type, current, version)

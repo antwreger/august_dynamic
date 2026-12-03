@@ -1,4 +1,26 @@
-# Projektstatus – August Bistro Static
+# Projektstatus – August Bistro Dynamic
+
+Det dynamiska bygget fortsätter på `main` i
+[`antwreger/august_dynamic`](https://github.com/antwreger/august_dynamic).
+Historiken nedan dokumenterar arbetet i det ursprungliga Astro-projektet.
+
+## Dashboardens frontend 2026-12-03
+
+`npm run dev:dashboard` öppnar den befintliga Astro-dashboarden som en separat
+frontendförhandsvisning. De sex redigerarna sparar direkt per objekt. Publiceringsfältet
+har tagits bort i det läget. Exempeldata och objekthistorik sparas i webbläsaren.
+[Dashboardens frontend](DASHBOARD_FRONTEND.md) beskriver kontrollerna och API-kontraktet.
+
+## Lokalt dynamiskt experiment 2026-12-03
+
+På den lokala grenen `dynamic-experiment` kan Astro serverrendera publikt innehåll från
+produktions-API:et med separata start- och byggkommandon. Administration och bokning är
+spärrade i läget. Kontakt visas från projektets lokala kontaktfil.
+
+Övergången börjar med den nya publika designen medan restaurangen redigerar
+innehållet i den befintliga dashboarden. Före ett publikt byte behöver
+innehållsuppdateringar, bokning, direktlänkar och återgång verifieras. Byte av
+dashboard blir ett senare beslut.
 
 ## Kompakt dashboard för testbetan 2026-12-03
 

@@ -1,21 +1,28 @@
 ---
+import { isExperiment, readPageContent, setUnavailable } from '../../experiment/publicContent.mjs'
+import RequestError from '../../components/RequestError.astro'
 import PublicLayout from '../../layouts/PublicLayout.astro'
 import { StaticHeader } from '../../components/StaticHome'
 import TastingArticle from '../../../src/components/TastingArticle'
 import HomeInteractions from '../../islands/HomeInteractions'
 import { validatePublicTastings, tastingBookingPrefill } from '../../../src/utils/publicTastings'
 import { tastings as snapshot } from '../../data/editorialContent.mjs'
-import { home, contact } from '../../data/siteContent.mjs'
+import { home } from '../../data/siteContent.mjs'
 
 export function getStaticPaths() {
   return validatePublicTastings(snapshot).map(item => ({ params: { id: item.id }, props: { item } }))
 }
-const { item } = Astro.props
+const result = await readPageContent('tastings', undefined)
+const unavailable = result.status === 'unavailable'
+const item = isExperiment ? result.data?.find(entry => entry.id === Astro.params.id) : Astro.props.item
+if (unavailable) setUnavailable(Astro.response)
+else if (!item) Astro.response.status = 404
+const hours = isExperiment ? undefined : home.hours
 ---
-<PublicLayout title={`${item.title} – Dryckesprovning`}
-  description={`Boka ${item.title} - provning hos August Bistro i Kungälv med whisky, rom och drinkar.`}
+{!item ? <RequestError status={unavailable ? 503 : 404} {hours} /> : <PublicLayout title={`${item.title} – Dryckesprovning`}
+  description={isExperiment ? `Läs om ${item.title} hos August Bistro i Kungälv.` : `Boka ${item.title} - provning hos August Bistro i Kungälv med whisky, rom och drinkar.`}
   canonicalPath={`/tasting/${item.id}`}>
   <StaticHeader currentPath={Astro.url.pathname} />
-  <TastingArticle {item} />
-  <HomeInteractions hours={home.hours} bookingPrefill={tastingBookingPrefill(item)} fadeEffects={false} client:load />
-</PublicLayout>
+  <TastingArticle {item} bookingEnabled={!isExperiment} stale={result.status === 'stale'} />
+  <HomeInteractions {hours} bookingPrefill={isExperiment ? undefined : tastingBookingPrefill(item)} fadeEffects={false} client:load />
+</PublicLayout>}

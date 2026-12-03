@@ -1,4 +1,4 @@
-import { localCmsRequest, editorItems, uploadLocalCmsImage } from './localCmsData'
+import { localCmsRequest, editorItems, uploadLocalCmsImage, cmsObjectSaving, saveCmsChange } from './localCmsData'
 const LOCAL_CMS = import.meta.env.PUBLIC_CMS_STORAGE === 'local-git'
 import { bottleUiToApiItem, groupBottles } from './bottleData'
 const API_URL = import.meta.env.VITE_API_URL
@@ -431,6 +431,7 @@ export async function loadNews(options = {}) {
   return sanitizeNewsItems(publicItems)
 }
 export async function saveNews(data, options = {}) {
+  if (cmsObjectSaving) return editorItems(await saveCmsChange(options.change))
   if (LOCAL_CMS) return editorItems(await localCmsRequest('/content/news', { method: 'PUT', body: { value: { items: data }, revision: options.revision } }))
   const sanitizedData = sanitizeNewsItems(data)
   await persistContentToApi('news', sanitizedData)
@@ -778,6 +779,7 @@ export async function loadTastings(options = {}) {
   return sanitizeTastingItems(publicItems)
 }
 export async function saveTastings(data, options = {}) {
+  if (cmsObjectSaving) return editorItems(await saveCmsChange(options.change))
   if (LOCAL_CMS) return editorItems(await localCmsRequest('/content/tastings', { method: 'PUT', body: { value: { items: data }, revision: options.revision } }))
   const sanitizedData = sanitizeTastingItems(data)
   await persistContentToApi('tastings', sanitizedData)
@@ -798,6 +800,10 @@ export async function loadMenu(options = {}) {
   return sections
 }
 export async function saveMenu(data, options = {}) {
+  if (cmsObjectSaving) {
+    const result = await saveCmsChange(options.change)
+    return Object.assign(result.value.sections, { revision: result.revision })
+  }
   if (LOCAL_CMS) { const result = await localCmsRequest('/content/menu', { method: 'PUT', body: { value: { sections: data }, revision: options.revision } }); return Object.assign(result.value.sections, { revision: result.revision }) }
   await persistContentToApi('menu', data)
   return data

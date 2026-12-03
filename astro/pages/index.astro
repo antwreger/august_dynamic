@@ -1,4 +1,5 @@
 ---
+import { isExperiment, readPageContent } from '../experiment/publicContent.mjs'
 import PublicLayout from '../layouts/PublicLayout.astro'
 import { StaticHeader, StaticHero, StaticAbout } from '../components/StaticHome'
 import HeroCarousel from '../../src/components/HeroCarousel'
@@ -6,6 +7,8 @@ import Footer from '../../src/components/Footer'
 import HomeInteractions from '../islands/HomeInteractions'
 import { home as snapshot, contact } from '../data/siteContent.mjs'
 import logo from '../../src/images/logo-vit.png'
+
+const hours = await readPageContent('hours', snapshot.hours)
 
 const title = 'Whiskeyprovning och Bistro i Kungälv'
 const description = 'Guidad whiskyprovning och romprovning i Kungälv, endast en kort bit från Göteborg. God klassisk bistromeny och personlig atmosfär med ett stort utbud av whisky.'
@@ -36,7 +39,7 @@ const restaurant = {
       <StaticHero><HeroCarousel client:load /></StaticHero>
       <StaticAbout />
     </main>
-    <Footer hours={snapshot.hours} liveHours={false} contact={contact} />
+    <Footer hours={hours.data || {}} liveHours={false} contact={contact} contactLinks={!isExperiment} hoursStatus={hours.status} />
   </div>
-  <HomeInteractions hours={snapshot.hours} client:load />
+  <HomeInteractions hours={hours.data} client:load />
 </PublicLayout>

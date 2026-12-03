@@ -1,4 +1,5 @@
 import { useState, useCallback, useMemo, useEffect } from 'react'
+import LoadError from './LoadError'
 import DrinkCard from './DrinkCard'
 
 function getItemSearchString(item) {
@@ -107,7 +108,7 @@ const getUniqueTags = (items) => {
   return result
 }
 
-export default function CatalogueView({ data, loading = false, loadError = false, searchParams, setSearchParams, LinkComponent: Link, CardComponent = DrinkCard }) {
+export default function CatalogueView({ data, loading = false, loadError = false, searchParams, setSearchParams, LinkComponent: Link, CardComponent = DrinkCard, bookingEnabled = true, retryHref, stale = false }) {
   const { whiskey = [], rums = [] } = data || {}
   const search = searchParams.get('q') || ''
   const requestedCategory = searchParams.get('category')
@@ -223,31 +224,31 @@ export default function CatalogueView({ data, loading = false, loadError = false
               </h1>
               {categoryFilter === 'whiskey' && (
                 <p>
-                  Utforska vårt noggrant utvalda sortiment av whiskey,
-                  eller boka en av våra uppskattade provningar.
+                  Utforska vårt noggrant utvalda sortiment av whiskey{bookingEnabled ? ', eller boka en av våra uppskattade provningar.' : '.'}
                 </p>
               )}
               {categoryFilter === 'rom' && (
                 <p>
-                  Utforska vårt noggrant utvalda sortiment av rom, eller
-                  boka en av våra uppskattade provningar.
+                  Utforska vårt noggrant utvalda sortiment av rom{bookingEnabled ? ', eller boka en av våra uppskattade provningar.' : '.'}
                 </p>
               )}
               {categoryFilter === 'all' && (
                 <p>
                   Utforska vårt noggrant utvalda sortiment av whiskey och
-                  rom, eller boka en av våra uppskattade provningar.
+                  rom{bookingEnabled ? ', eller boka en av våra uppskattade provningar.' : '.'}
                 </p>
               )}
               <Link
                 to="/dryckesprovningar"
                 className="btn CTA_btn dryck-cta"
               >
-                Boka provning
+                {bookingEnabled ? 'Boka provning' : 'Se provningar'}
               </Link>
             </div>
 
             <div id="catalogue" />
+            {stale && <LoadError stale />}
+            {loadError && retryHref ? <LoadError message="Kunde inte ladda dryckeslistan." retryHref={retryHref} /> : <>
 
             {/* Top Bar inside content logic */}
             <div className="dryck-top-bar">
@@ -536,6 +537,7 @@ export default function CatalogueView({ data, loading = false, loadError = false
                 </>
               )}
             </div>
+            </>}
           </div>
         </div>
       </section>

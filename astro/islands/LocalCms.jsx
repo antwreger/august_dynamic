@@ -7,7 +7,9 @@ import CmsHistoryDialog from '../../src/components/admin/CmsHistoryDialog'
 import { CmsPageHeaderEnvironment } from '../../src/components/admin/CmsPageHeader'
 import { confirmDiscardChanges } from '../../src/hooks/useCmsUnsavedChanges'
 import BottleManager from '../../src/components/admin/BottleManager'
-import { cmsPublicationLockEvent, localCmsRequest } from '../../src/utils/localCmsData'
+import { cmsObjectSaving, cmsPublicationLockEvent, localCmsRequest } from '../../src/utils/localCmsData'
+
+const frontendPreview = import.meta.env.DASHBOARD_FRONTEND_PREVIEW
 
 const NewsManager = lazy(() => import('../../src/components/admin/NewsManager'))
 const TastingManager = lazy(() => import('../../src/components/admin/TastingManager'))
@@ -23,7 +25,7 @@ export default function LocalCms({ page = 'bottles', hosted = false, testMode = 
   const [session, setSession] = useState(false)
   const [checkingSession, setCheckingSession] = useState(true)
   const [status, setStatus] = useState(null)
-  const [checkingStatus, setCheckingStatus] = useState(true)
+  const [checkingStatus, setCheckingStatus] = useState(!cmsObjectSaving)
   const [statusUnavailable, setStatusUnavailable] = useState(false)
   const statusRequest = useRef(0)
   const refreshTimer = useRef(null)
@@ -52,6 +54,7 @@ export default function LocalCms({ page = 'bottles', hosted = false, testMode = 
   const [sectionActionsOpen, setSectionActionsOpen] = useState(false)
   const publicationInProgress = publishing || !!status?.running
   const refresh = useCallback(async () => {
+    if (cmsObjectSaving) return
     clearTimeout(refreshTimer.current)
     const request = ++statusRequest.current
     setCheckingStatus(true)
@@ -102,6 +105,7 @@ export default function LocalCms({ page = 'bottles', hosted = false, testMode = 
       .finally(() => setCheckingSession(false))
   }, [refresh])
   const refreshAfterSave = useCallback(() => {
+    if (cmsObjectSaving) return
     ++statusRequest.current
     clearTimeout(refreshTimer.current)
     setCheckingStatus(true)
@@ -111,7 +115,7 @@ export default function LocalCms({ page = 'bottles', hosted = false, testMode = 
   useEffect(() => () => clearTimeout(refreshTimer.current), [])
 
   useEffect(() => {
-    if (!session) return
+    if (!session || cmsObjectSaving) return
     function markPublishing() {
       ++statusRequest.current
       clearTimeout(refreshTimer.current)
@@ -211,12 +215,24 @@ export default function LocalCms({ page = 'bottles', hosted = false, testMode = 
       publicationChannel.current?.postMessage('check')
     }
   }
-  async function showHistory(item, opener) {
+  async function openObjectHistory(path, item, objectType, opener) {
     if (deletingContent) return
     historyTrigger.current = opener
     setError('')
-    try { setHistory({ item, entries: await localCmsRequest(`/items/${item.id}/history`) }) }
-    catch (err) { setError(err.message) }
+    try {
+      const entries = await localCmsRequest(path + '/history')
+      setHistory({ item, path, objectType, entries })
+    } catch (err) { setError(err.message) }
+  }
+  function showHistory(item, opener) {
+    return openObjectHistory(`/items/${item.id}`, item, 'bottles', opener)
+  }
+  function showEditorialHistory(item, opener) {
+    return openObjectHistory(`/content/${page}/${item.id}`, { namn: item.title }, page, opener)
+  }
+  function showMenuHistory(item, kind, opener) {
+    return openObjectHistory(`/content/menu/${kind}/${item.id}`,
+      { namn: item.title ?? item.name }, kind === 'sections' ? 'menu' : 'dishes', opener)
   }
   async function showDocumentHistory() {
     setSectionActionsOpen(false)
@@ -257,8 +273,8 @@ export default function LocalCms({ page = 'bottles', hosted = false, testMode = 
     setRestoreStatus('')
     setBusy(true)
     try {
-      const path = history.document ? `/content/${history.document}/restore` : `/items/${history.item.id}/restore`
-      await localCmsRequest(path, { method: 'POST', body: { commit, revision } })
+      const path = history.path || `/content/${history.document}`
+      await localCmsRequest(path + '/restore', { method: 'POST', body: { commit, revision } })
       setHistory(null)
       setVersion(value => value + 1)
       setRestoreStatus('Versionen har återställts.')
@@ -271,11 +287,11 @@ export default function LocalCms({ page = 'bottles', hosted = false, testMode = 
   }
   if (!session) return <main className="admin-login-wrapper cms-admin">
     <div className="login-box">
-      <h1>{hosted ? 'Innehållsredigering – beta' : 'Lokal innehållsredigering'}</h1>
+      <h1>{frontendPreview ? 'Förhandsvisning av dashboarden' : hosted ? 'Innehållsredigering – beta' : 'Lokal innehållsredigering'}</h1>
       {checkingSession ? <p role="status">Kontrollerar redigeringssessionen…</p> : <>
-        <p>{hosted ? 'Redigera och publicera i den skyddade testmiljön.' : 'Redigera och publicera på den här datorn. Ingen databas eller produktionsmiljö används.'}</p>
-        <p>{hosted ? 'Sparade ändringar publiceras först när du väljer Publicera.' : 'Detta är ett lokalt testläge, inte en inloggning för extern åtkomst.'}</p>
-        <button className="btn-gold" onClick={open} disabled={busy}>{hosted ? 'Öppna redigering' : 'Öppna lokal redigering'}</button>
+        <p>{frontendPreview ? 'Prova redigering med exempeldata. Ändringar sparas i den här webbläsaren.' : hosted ? 'Redigera och publicera i den skyddade testmiljön.' : 'Redigera och publicera på den här datorn. Ingen databas eller produktionsmiljö används.'}</p>
+        {!frontendPreview && <p>{hosted ? 'Sparade ändringar publiceras först när du väljer Publicera.' : 'Detta är ett lokalt testläge, inte en inloggning för extern åtkomst.'}</p>}
+        <button className="btn-gold" onClick={open} disabled={busy}>{frontendPreview ? 'Öppna förhandsvisningen' : hosted ? 'Öppna redigering' : 'Öppna lokal redigering'}</button>
         {error && <p role="alert">{error}</p>}
       </>}
     </div>
@@ -316,7 +332,8 @@ export default function LocalCms({ page = 'bottles', hosted = false, testMode = 
   const publicLink = <a className="cms-public-link" href={(hosted ? '' : 'http://127.0.0.1:4322') + sections[page].publicUrl} target="_blank" rel="noreferrer">
     {page === 'bottles' ? 'Visa katalogen' : 'Visa publicerad sida'} <ArrowUpRight size={14} aria-hidden="true" />
   </a>
-  const pageActions = <div ref={sectionActions} className="cms-section-page-actions"
+  const showPageActions = !cmsObjectSaving || ['bottles', 'hours', 'contact'].includes(page)
+  const pageActions = showPageActions && <div ref={sectionActions} className="cms-section-page-actions"
     onBlur={event => {
       if (event.relatedTarget && !event.currentTarget.contains(event.relatedTarget)) setSectionActionsOpen(false)
     }}
@@ -331,7 +348,7 @@ export default function LocalCms({ page = 'bottles', hosted = false, testMode = 
       <Ellipsis size={22} aria-hidden="true" />
     </button>
     <div id="cms-section-page-actions" className="cms-section-action-panel" hidden={!sectionActionsOpen}>
-      {publicLink}
+      {!frontendPreview && publicLink}
       {page === 'bottles'
         ? <button type="button" className="cms-context-button" onClick={showDeleted}
             disabled={busy || savingContent || deletingContent}>Borttagna flaskor</button>
@@ -340,7 +357,8 @@ export default function LocalCms({ page = 'bottles', hosted = false, testMode = 
     </div>
   </div>
 
-  return <CmsPageHeaderEnvironment testMode={testMode}><div className="admin-layout cms-admin" data-keyboard-open={keyboardOpen || undefined} data-publication-lock={publicationInProgress || undefined}>
+  return <CmsPageHeaderEnvironment testMode={testMode || frontendPreview}><div className="admin-layout cms-admin" data-object-saving={cmsObjectSaving || undefined}
+    data-keyboard-open={keyboardOpen || undefined} data-publication-lock={publicationInProgress || undefined}>
     <aside className="admin-sidebar" onKeyDown={event => {
       if (event.key === 'Escape' && navOpen) {
         setNavOpen(false)
@@ -378,14 +396,15 @@ export default function LocalCms({ page = 'bottles', hosted = false, testMode = 
         <p className="cms-content-feedback" role="status">{restoreStatus}</p>
         {page === 'bottles' && <BottleManager key={version} workspace pageActions={pageActions}
           onSaved={refreshAfterSave} onSavingChange={setSavingContent} onHistory={showHistory} onDeletingChange={setDeletingContent} onDirtyChange={setHasUnsavedChanges} />}
-        {page === 'menu' && <FoodMenuManager key={version} paused={publicationInProgress} pageActions={pageActions} onSaved={refreshAfterSave} onSavingChange={setSavingContent}
+        {page === 'menu' && <FoodMenuManager key={version} workspace paused={publicationInProgress} pageActions={pageActions}
+          onObjectHistory={cmsObjectSaving ? showMenuHistory : undefined} onSaved={refreshAfterSave} onSavingChange={setSavingContent}
           onDeletingChange={setDeletingContent} onDirtyChange={setHasUnsavedChanges} />}
         {page === 'hours' && <HoursManager key={version} pageActions={pageActions} onSaved={refreshAfterSave} onSavingChange={setSavingContent} onDirtyChange={setHasUnsavedChanges} />}
         {page === 'contact' && <ContactManager key={version} pageActions={pageActions} onSaved={refreshAfterSave} onSavingChange={setSavingContent} onDirtyChange={setHasUnsavedChanges} />}
         <Suspense fallback={<p role="status">Laddar redigeraren…</p>}>
-          {page === 'news' && <NewsManager key={version} pageActions={pageActions} onSaved={refreshAfterSave} onSavingChange={setSavingContent}
+          {page === 'news' && <NewsManager key={version} pageActions={pageActions} onObjectHistory={cmsObjectSaving ? showEditorialHistory : undefined} onSaved={refreshAfterSave} onSavingChange={setSavingContent}
             onDeletingChange={setDeletingContent} onDirtyChange={setHasUnsavedChanges} />}
-          {page === 'tastings' && <TastingManager key={version} pageActions={pageActions} onSaved={refreshAfterSave} onSavingChange={setSavingContent}
+          {page === 'tastings' && <TastingManager key={version} pageActions={pageActions} onObjectHistory={cmsObjectSaving ? showEditorialHistory : undefined} onSaved={refreshAfterSave} onSavingChange={setSavingContent}
             onDeletingChange={setDeletingContent} onDirtyChange={setHasUnsavedChanges} />}
         </Suspense>
         {history && <CmsHistoryDialog paused={publicationInProgress} history={history} opener={historyTrigger.current} busy={busy}
@@ -397,7 +416,7 @@ export default function LocalCms({ page = 'bottles', hosted = false, testMode = 
             <div className="deleted-bottles-header">
               <div>
                 <h2 id="deleted-title">Borttagna flaskor</h2>
-                <p id="deleted-description">Återställ en flaska till dryckeslistan i dashboarden. Publicera sedan ändringen.</p>
+                <p id="deleted-description">Återställ en flaska till dryckeslistan i dashboarden.{!cmsObjectSaving && ' Publicera sedan ändringen.'}</p>
               </div>
               <button type="button" className="btn-icon deleted-bottles-close" aria-label="Stäng borttagna flaskor"
                 disabled={busy} onClick={() => setDeleted(null)}>
@@ -423,7 +442,7 @@ export default function LocalCms({ page = 'bottles', hosted = false, testMode = 
           </div>
         </dialog>}
       </div>
-      <footer className="cms-publication-bar" aria-label="Publicering">
+      {!cmsObjectSaving && <footer className="cms-publication-bar" aria-label="Publicering">
         <div className="cms-publication-details" id="cms-publication-details" role="status" aria-atomic="true">
           <p ref={publicationStatus} tabIndex={-1} id="cms-publication-state" className="cms-publication-state" data-state={publicationTone}>
             {publicationTone === 'published' ? <span className="cms-publication-confirmed">
@@ -439,7 +458,7 @@ export default function LocalCms({ page = 'bottles', hosted = false, testMode = 
           disabled={writeInProgress || (statusUnavailable ? checkingStatus : publicationInProgress || hasUnsavedChanges || !status?.pending)}>
           {actionLabel}
         </button>
-      </footer>
+      </footer>}
     </main>
   </div></CmsPageHeaderEnvironment>
 }
